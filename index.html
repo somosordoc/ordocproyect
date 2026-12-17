@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://ordocproyect-default-rtdb.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://ordocproyect-51401-default-rtdb.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; img-src data:; base-uri 'none'; form-action 'none'">
 <title>Ordoc · Panel interno</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23093256'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23FFB547'/%3E%3C/svg%3E">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
@@ -98,7 +98,9 @@ ol{padding-left:20px}li{margin:6px 0}code{background:var(--blue-soft);padding:1p
 'use strict';
 /* ---------- Datos ---------- */
 const COLS=['gastos','ingresos','inversiones','pendientes','contactos','redes','actividad'];
-const KEY='ordoc-panel-v1', CFG='ordoc-panel-firebase', BASE='https://ordocproyect-default-rtdb.firebaseio.com';
+const KEY='ordoc-panel-v1', CFG='ordoc-panel-firebase-51401', BASE='https://ordocproyect-51401-default-rtdb.firebaseio.com';
+// Clave web de Firebase: es pública por diseño. A los datos los protegen las reglas y la contraseña.
+const CLAVE='AIzaSyCPtF9iy0dWIFKf9t2feVuAVNeeLLg0kFw', VERSION='17/12/2026';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -120,7 +122,8 @@ let okLocal=true;
 function lee(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
 function escribe(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}
 let db=limpia(lee(KEY)), cfg=lee(CFG);
-try{localStorage.removeItem('ordoc-panel-github')}catch{}
+// Sesiones de conexiones anteriores: ya no sirven para esta base.
+try{for(const k of['ordoc-panel-github','ordoc-panel-firebase','ordoc-panel-firebase-key'])localStorage.removeItem(k)}catch{}
 const vivos=c=>db[c].filter(x=>!x.del);
 const busca=(c,id)=>db[c].find(x=>x.id===id);
 function persiste(){okLocal=escribe(KEY,db)}
@@ -201,7 +204,7 @@ const KIT=[['Estamos llegando: somos Ordoc','Post'],['Tu cartera de seguros, en 
 
 /* ---------- Estado de pantalla ---------- */
 const VISTAS=[['resumen','Resumen'],['gastos','Gastos'],['ingresos','Ingresos'],['inversiones','Inversiones'],['pendientes','Pendientes'],['contactos','Contactos'],['redes','Redes sociales'],['actividad','Actividad'],['ajustes','Base de datos y copias']];
-let vista=VISTAS.some(v=>v[0]===location.hash.slice(1))?location.hash.slice(1):'resumen';
+let vista=VISTAS.some(v=>v[0]===location.hash.slice(1))?location.hash.slice(1):!cfg&&!COLS.some(c=>db[c].length)?'ajustes':'resumen';
 const mesHoy=()=>hoy().slice(0,7);
 const F={gMes:mesHoy(),gCat:'',gMed:'',gQ:'',nMes:mesHoy(),nCat:'',nQ:'',iEst:'',pArea:'',pQ:'',cEst:'',cQ:'',rMes:mesHoy(),rRed:'',aTipo:'',aSec:'',aQ:''};
 const opts=(o,v,todo)=>(todo?`<option value="">${todo}</option>`:'')+o.map(([a,b])=>`<option value="${esc(a)}"${a===v?' selected':''}>${esc(b)}</option>`).join('');
@@ -297,20 +300,21 @@ actividad(){
  return cab('Actividad','<button class="btn" data-act="csvact">Descargar para Excel</button>')+`<p class="mut" style="margin-top:-10px">Registro de todo lo que se agrega, modifica o borra en el panel.</p><div class="filters">${sel('aTipo',[['borró','Solo lo borrado'],['agregó','Solo lo agregado'],['modificó','Solo lo modificado'],['comentó','Solo comentarios']],'Toda la actividad','Tipo')}${sel('aSec',VISTAS.filter(x=>DEF[x[0]]),'Todas las secciones','Sección')}${inp('aQ','Buscar en la actividad')}</div><section class="card" style="padding-top:2px">${h||`<div class="empty">${db.actividad.length?'No hay actividad con estos filtros.':'Todavía no hay actividad registrada.'}</div>`}${l.length>verAct?'<button class="btn" data-act="masact" style="margin-top:14px">Ver más</button>':''}</section>`;
 },
 ajustes(){
- return cab('Base de datos y copias')+`<div class="grid g2" style="align-items:start"><section class="card"><h2>Base de datos de Firebase</h2><p>Sin conectarla, los datos quedan solo en este navegador. Al conectarla, los ves desde cualquier dispositivo.</p>
- ${cfg?`<p>Conectada con <strong>${esc(cfg.mail)}</strong>.</p><p role="status">${esc(estado.t)}</p><div class="row"><button class="btn p" data-act="syncnow">Sincronizar ahora</button><button class="btn d" data-act="desc">Cerrar sesión</button></div>`:
- `<ol><li>En Firebase, entrá a Authentication y habilitá "Correo electrónico/contraseña".</li><li>En la pestaña Usuarios, agregá un usuario con tu mail y una contraseña nueva.</li><li>En Realtime Database, pestaña Reglas, reemplazá todo por esto y publicá:</li></ol>
- <pre class="com sm" id="reglas" style="overflow:auto;white-space:pre">${esc(REGLAS)}</pre><button class="btn s" data-act="copiar">Copiar reglas</button>
- <ol start="4"><li>En Configuración del proyecto, General, copiá la "Clave de API web". Si no aparece, agregá una app web en esa misma pantalla.</li><li>Entrá acá con el usuario que creaste.</li></ol>
- <form id="fb" class="f" style="margin-top:0"><label class="w">Clave de API web<input class="in" name="key" required autocomplete="off" value="${esc(lee(CFG+'-key')||'')}"></label><label>Mail<input class="in" name="mail" type="email" required autocomplete="username"></label><label>Contraseña<input class="in" name="pass" type="password" required autocomplete="current-password"></label><div class="w"><button class="btn p">Conectar</button><p class="err" id="fberr" role="alert" hidden></p></div></form><p class="sm mut">La contraseña no se guarda. La sesión queda abierta en este navegador hasta que la cierres.</p>`}</section>
- <section class="card"><h2>Copia de seguridad</h2><p>Descargá un archivo con todo lo cargado. Al restaurarlo se suma a lo que ya tenés: si algo está repetido, queda la versión más nueva.</p><div class="row"><button class="btn p" data-act="exp">Descargar copia</button><button class="btn" data-act="imp">Restaurar copia</button></div></section></div>`;
+ return cab('Base de datos y copias')+`<div class="grid g2" style="align-items:start"><section class="card"><h2>Base de datos de Firebase</h2>${cfg?`<p>Este dispositivo está conectado con <strong>${esc(cfg.mail)}</strong>.</p><p role="status">${esc(estado.t)}</p><div class="row"><button class="btn p" data-act="syncnow">Sincronizar ahora</button><button class="btn d" data-act="desc">Cerrar sesión</button></div>
+ <h2 style="margin-top:24px">Conectar el celular u otro dispositivo</h2><p>Copiá este link y abrilo en el otro dispositivo. Ahí entrás con el mismo mail y contraseña.</p><input class="in" id="linkdisp" readonly aria-label="Link para otro dispositivo" style="width:100%" value="${esc(linkDisp())}"><div class="row" style="margin-top:10px"><button class="btn" data-act="copialink">Copiar link</button></div>`:
+ `<p>Entrá con tu usuario para ver los mismos datos en todos tus dispositivos. Lo que ya cargaste en este navegador se suma a la base.</p>
+ <form id="fb" class="f" style="margin-top:0"><label class="w">Mail<input class="in" name="mail" type="email" required autocomplete="username"></label><label class="w">Contraseña<input class="in" name="pass" type="password" required autocomplete="current-password"></label><div class="w"><button class="btn p">Conectar</button><p class="err" id="fberr" role="alert" hidden></p></div></form><p class="sm mut">La contraseña no se guarda. La sesión queda abierta en este navegador hasta que la cierres.</p>
+ <details style="margin-top:16px"><summary style="font-weight:600;cursor:pointer">Primera vez: preparar Firebase</summary><ol><li>En Firebase, entrá a Authentication y habilitá "Correo electrónico/contraseña".</li><li>En la pestaña Usuarios, agregá un usuario con tu mail y una contraseña nueva.</li><li>En Realtime Database, pestaña Reglas, reemplazá todo por esto y publicá:</li></ol>
+ <pre class="com sm" id="reglas" style="overflow:auto;white-space:pre">${esc(REGLAS)}</pre><button class="btn s" data-act="copiar">Copiar reglas</button></details>`}</section>
+ <section class="card"><h2>Copia de seguridad</h2><p>Descargá un archivo con todo lo cargado. Al restaurarlo se suma a lo que ya tenés: si algo está repetido, queda la versión más nueva.</p><div class="row"><button class="btn p" data-act="exp">Descargar copia</button><button class="btn" data-act="imp">Restaurar copia</button></div><p class="sm mut" style="margin:18px 0 0">Versión del panel: ${VERSION}. Base: ordocproyect-51401.</p></section></div>`;
 }};
 function wa(t){let d=String(t||'').replace(/\D/g,'');if(d.length<8)return'';if(d.startsWith('00'))d=d.slice(2);else if(String(t).trim().startsWith('+')){if(!d.startsWith('54'))return d}d=d.replace(/^0/,'');if(d.startsWith('54')&&d.length>=12)return d[2]==='9'?d:'549'+d.slice(2);return'549'+d}
 
+const linkDisp=()=>location.href.split('#')[0];
 function render(){
  const a=document.activeElement,id=a?.id,ps=a?.selectionStart;
  $('#nav').innerHTML=VISTAS.slice(0,-1).map(([v,n])=>`<button data-act="go" data-v="${v}"${v===vista?' aria-current="page"':''}>${n}</button>`).join('');
- $('#main').innerHTML=(okLocal?'':'<div class="notice"><strong>Este navegador no está guardando los datos.</strong> Descargá una copia antes de cerrar la página.</div>')+V[vista]();
+ $('#main').innerHTML=(okLocal?'':'<div class="notice"><strong>Este navegador no está guardando los datos.</strong> Descargá una copia antes de cerrar la página.</div>')+(cfg||vista==='ajustes'?'':'<div class="notice sp" style="align-items:center;flex-wrap:wrap"><span><strong>Este dispositivo no está conectado a la base.</strong> Lo que cargues acá no se ve en los demás.</span><button class="btn s" data-act="go" data-v="ajustes">Conectar</button></div>')+V[vista]();
  pintaEstado();
  if(id?.startsWith('f-')){const e=document.getElementById(id);e?.focus();if(ps!=null)try{e.setSelectionRange(ps,ps)}catch{}}
 }
@@ -359,7 +363,7 @@ const ACT={
  agasto:d=>{const x=busca('inversiones',d.id);edita('gastos',{...base('gastos'),concepto:x.concepto,monto:x.monto,moneda:x.moneda,cat:x.cat,nota:x.nota},true,()=>guarda('inversiones',{...busca('inversiones',d.id),est:'hecha'}))},
  mes:d=>{F.rMes=masMes(F.rMes,+d.n);render()},
  kit:()=>{for(const[t,f]of KIT)pone('redes',{...base('redes'),concepto:t,formato:f,est:'diseno'});persiste();render();agenda()},
- csv,close:cierra,com:comenta,delcom:async d=>{if(!await confirma('¿Segura que querés eliminar este comentario?',ed.o.coms[+d.i].t,'Eliminar'))return;ed.o.coms.splice(+d.i,1);guardaComs()},del:async()=>{const{c,o}=ed;if(await borra(c,o.id))dlg.close()},borrar:d=>borra(d.c,d.id),restaurar:d=>{guarda(d.c,{...busca(d.c,d.id),del:false});toast('Restaurado.')},masact:()=>{verAct+=200;render()},csvact,copiar:async()=>{try{await navigator.clipboard.writeText(REGLAS);toast('Reglas copiadas.')}catch{getSelection().selectAllChildren($('#reglas'));toast('Quedaron seleccionadas: copialas con Ctrl+C.')}},
+ csv,close:cierra,com:comenta,delcom:async d=>{if(!await confirma('¿Segura que querés eliminar este comentario?',ed.o.coms[+d.i].t,'Eliminar'))return;ed.o.coms.splice(+d.i,1);guardaComs()},del:async()=>{const{c,o}=ed;if(await borra(c,o.id))dlg.close()},borrar:d=>borra(d.c,d.id),restaurar:d=>{guarda(d.c,{...busca(d.c,d.id),del:false});toast('Restaurado.')},copialink:async()=>{try{await navigator.clipboard.writeText(linkDisp());toast('Link copiado.')}catch{$('#linkdisp').select();toast('Quedó seleccionado: copialo desde ahí.')}},masact:()=>{verAct+=200;render()},csvact,copiar:async()=>{try{await navigator.clipboard.writeText(REGLAS);toast('Reglas copiadas.')}catch{getSelection().selectAllChildren($('#reglas'));toast('Quedaron seleccionadas: copialas con Ctrl+C.')}},
  exp:()=>baja(`ordoc-copia-${hoy()}.json`,JSON.stringify(db,null,1),'application/json'),imp:()=>$('#file').click(),
  syncnow:()=>sincroniza(),desc:async()=>{if(!await confirma('¿Cerrar sesión en este navegador?','Los datos no se borran ni de la base ni de este navegador.','Cerrar sesión'))return;cfg=null;tok=null;try{localStorage.removeItem(CFG)}catch{}clearTimeout(ts);estado={t:''};render()}
 };
@@ -401,9 +405,10 @@ async function sincroniza(){
 }
 function agenda(){if(!cfg)return;estado={t:'Cambios por sincronizar'};pintaEstado();clearTimeout(ts);ts=setTimeout(sincroniza,1000)}
 document.addEventListener('submit',async e=>{if(e.target.id!=='fb')return;e.preventDefault();const d=Object.fromEntries(new FormData(e.target)),er=$('#fberr'),b=e.target.querySelector('button');er.hidden=true;b.disabled=true;
- try{const key=d.key.trim(),j=await entra(key,d.mail.trim(),d.pass);escribe(CFG+'-key',key);
+ try{const key=CLAVE,j=await entra(key,d.mail.trim(),d.pass);
   // Si esta cuenta puede leer la raíz, también podrían hacerlo otras personas.
   const r=await pide(ruta('panel',j.idToken,'&shallow=true'));if(r.ok)throw Error('La base está abierta: otras personas podrían ver tus datos. Publicá las reglas del paso 3 y probá de nuevo.');if(r.status!==401&&r.status!==403)throw Error('No se pudo comprobar la base. Probá de nuevo en un rato.');
+  const r2=await pide(ruta('panel/'+encodeURIComponent(j.localId),j.idToken,'&shallow=true'));if(!r2.ok)throw Error('Entraste bien, pero la base no dio permiso. Revisá que las reglas estén publicadas en el proyecto ordocproyect-51401.');
   tok={id:j.idToken,uid:j.localId,vence:Date.now()+(j.expiresIn-120)*1000};cfg={key,mail:j.email,uid:j.localId,ref:j.refreshToken};escribe(CFG,cfg);render();sincroniza()}
  catch(x){er.textContent=x.message;er.hidden=false;b.disabled=false}});
 setInterval(()=>{if(!document.hidden&&!corriendo)sincroniza()},60000);
